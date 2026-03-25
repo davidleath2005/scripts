@@ -2,7 +2,7 @@
 # setup-makeconf.sh
 # Builds /etc/portage/make.conf for leathdav's gaming rig
 # Hardware: 9800X3D | 7800 XT | X870 Taichi Lite
-# Run as root from a booted Gentoo install
+# Run as root from a booted Gentoo install or a Gentoo install environment (e.g. live USB with target mounted at /mnt/gentoo)
 
 set -euo pipefail
 
@@ -18,12 +18,20 @@ die()  { echo -e "${RED}[FAIL]${RST}  $*" >&2; exit 1; }
 # ── root check ────────────────────────────────────────────────────────────────
 [[ $EUID -ne 0 ]] && die "Run this script as root."
 
-# ── sanity: confirm we are on Gentoo ─────────────────────────────────────────
-[[ -d /etc/portage ]] || die "/etc/portage not found — is this a Gentoo system?"
+# ── detect environment (install env vs booted system) ─────────────────────────
+if [[ -d /mnt/gentoo/etc/portage ]]; then
+    ROOT_PREFIX="/mnt/gentoo"
+    info "Detected install environment — targeting /mnt/gentoo"
+elif [[ -d /etc/portage ]]; then
+    ROOT_PREFIX=""
+    info "Running on booted Gentoo system"
+else
+    die "Neither /mnt/gentoo/etc/portage nor /etc/portage found — is this a Gentoo system?"
+fi
 command -v emerge &>/dev/null || die "emerge not found — is this a Gentoo system?"
 
 # ── backup existing make.conf ─────────────────────────────────────────────────
-CONF=/etc/portage/make.conf
+CONF="${ROOT_PREFIX}/etc/portage/make.conf"
 if [[ -f "$CONF" ]]; then
     BACKUP="${CONF}.bak.$(date +%Y%m%d-%H%M%S)"
     warn "Existing make.conf found — backing up to ${BACKUP}"
@@ -32,7 +40,7 @@ if [[ -f "$CONF" ]]; then
 fi
 
 # ── write make.conf ───────────────────────────────────────────────────────────
-info "Writing /etc/portage/make.conf..."
+info "Writing ${CONF}..."
 
 # Use a heredoc so the file is written in one atomic operation.
 # CPU_FLAGS_X86 is left as a placeholder — filled in later by cpuid2cpuflags.
@@ -110,7 +118,7 @@ ok "Appended: ${CPU_FLAGS}"
 # ── print result ──────────────────────────────────────────────────────────────
 echo ""
 echo -e "${BLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RST}"
-echo -e "${BLD}  Final /etc/portage/make.conf${RST}"
+echo -e "${BLD}  Final ${CONF}${RST}"
 echo -e "${BLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RST}"
 cat "$CONF"
 echo -e "${BLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RST}"
