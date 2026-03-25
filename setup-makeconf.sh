@@ -104,13 +104,21 @@ ok "cpuid2cpuflags installed."
 # ── detect CPU flags and append ───────────────────────────────────────────────
 info "Reading CPU flags from hardware..."
 
-CPU_FLAGS="$(cpuid2cpuflags)" || die "cpuid2cpuflags exited with an error."
+CPU_FLAGS_RAW="$(cpuid2cpuflags)" || die "cpuid2cpuflags exited with an error."
 
-[[ -z "$CPU_FLAGS" ]] && die "cpuid2cpuflags returned empty output."
+[[ -z "$CPU_FLAGS_RAW" ]] && die "cpuid2cpuflags returned empty output."
 
-# Validate the output looks like a CPU_FLAGS_X86 line before writing
-[[ "$CPU_FLAGS" == CPU_FLAGS_X86=* ]] \
-    || die "Unexpected cpuid2cpuflags output format: ${CPU_FLAGS}"
+# cpuid2cpuflags outputs "CPU_FLAGS_X86: flag1 flag2 ..."
+# make.conf needs       CPU_FLAGS_X86="flag1 flag2 ..."
+if [[ "$CPU_FLAGS_RAW" == CPU_FLAGS_X86:* ]]; then
+    # Convert colon format → make.conf assignment format
+    flags="${CPU_FLAGS_RAW#CPU_FLAGS_X86: }"
+    CPU_FLAGS="CPU_FLAGS_X86=\"${flags}\""
+elif [[ "$CPU_FLAGS_RAW" == CPU_FLAGS_X86=* ]]; then
+    CPU_FLAGS="$CPU_FLAGS_RAW"
+else
+    die "Unexpected cpuid2cpuflags output format: ${CPU_FLAGS_RAW}"
+fi
 
 echo "$CPU_FLAGS" >> "$CONF"
 ok "Appended: ${CPU_FLAGS}"
